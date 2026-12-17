@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { Search, UserPlus, Users, X } from 'lucide-react';
 import { sendTeamInvite } from '../services/tournamentService';
 import {
-  AVATAR_PRESETS,
   PRIMARY_ROLES,
   RANK_TIERS,
   SLOT_ROLES,
@@ -211,8 +210,6 @@ export function FreeAgentsPool({
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {filteredAgents.map((agent) => {
-            const avatar =
-              AVATAR_PRESETS.find((a) => a.id === agent.avatarId) || AVATAR_PRESETS[0];
             const isSelf = currentPlayer?.uid === agent.uid;
 
             return (
@@ -222,9 +219,7 @@ export function FreeAgentsPool({
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-start gap-3.5 min-w-0">
-                    <div
-                      className={`w-11 h-11 rounded-lg ${avatar.bg} ${avatar.text} border ${avatar.border} flex items-center justify-center font-display text-lg font-bold shrink-0`}
-                    >
+                    <div className="w-11 h-11 rounded-lg bg-[#211a12] text-[#f1d581] border border-[#745b36] flex items-center justify-center font-display text-lg font-bold shrink-0">
                       {agent.nickname.slice(0, 2).toUpperCase()}
                     </div>
                     <div className="min-w-0 space-y-1">
@@ -290,7 +285,7 @@ export function FreeAgentsPool({
                       onClick={() => onNavigate('captain')}
                       className="text-xs font-medium text-[#f1d581] hover:text-white transition-colors whitespace-nowrap"
                     >
-                      Создайте команду для приглашения →
+                      Займите команду для приглашения →
                     </button>
                   ) : null}
                 </div>

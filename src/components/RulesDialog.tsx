@@ -148,14 +148,14 @@ export function RulesDialog({ open, onClose, onOpenRegistration }: RulesDialogPr
           {/* Dates & Core Summary */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="p-3.5 bg-[#211a12] border border-[#59452b] rounded-lg">
-              <div className="font-display text-lg sm:text-xl font-bold text-[#f1d581] tabular-nums">
-                13.01.2027
+              <div className="font-display text-base sm:text-lg font-bold text-[#f1d581] tabular-nums">
+                13 января 2027
               </div>
               <div className="text-[11px] text-[#a8987c] mt-0.5">Заявки до 23:59 МСК</div>
             </div>
             <div className="p-3.5 bg-[#211a12] border border-[#59452b] rounded-lg">
-              <div className="font-display text-lg sm:text-xl font-bold text-[#f1d581] tabular-nums">
-                15–31.01
+              <div className="font-display text-base sm:text-lg font-bold text-[#f1d581] tabular-nums">
+                15–31 января
               </div>
               <div className="text-[11px] text-[#a8987c] mt-0.5">Даты игр · 19:00 МСК</div>
             </div>

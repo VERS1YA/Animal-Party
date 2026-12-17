@@ -12,12 +12,12 @@ import {
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import {
+  PRESET_TOURNAMENT_TEAMS,
   normalizePrimaryRole,
   normalizeRankTier,
   normalizeSecondaryRole,
   normalizeSlotRole,
   type AvatarId,
-  type EmblemId,
   type PlayerProfile,
   type PrimaryRole,
   type RankTier,
@@ -265,10 +265,7 @@ export async function savePlayerAccount(
 }
 
 export interface CreateTeamInput {
-  presetTeamId?: string;
-  name: string;
-  tag: string;
-  emblemId: EmblemId;
+  presetTeamId: string;
   description: string;
   region: RegionCode;
   neededRoles: SlotRole[];
@@ -277,23 +274,19 @@ export interface CreateTeamInput {
 }
 
 export async function createTeamAsCaptain(player: PlayerProfile, input: CreateTeamInput): Promise<string> {
-  const name = sanitizeText(input.name, VALIDATION_LIMITS.teamNameMax);
-  const tag = sanitizeText(input.tag.toUpperCase(), VALIDATION_LIMITS.teamTagMax);
+  const preset = PRESET_TOURNAMENT_TEAMS.find((p) => p.id === input.presetTeamId);
+  if (!preset) {
+    throw new Error('Можно выбрать только свободную команду из готового пула турнира.');
+  }
+
+  const teamId = preset.id;
+  const name = preset.name;
+  const tag = preset.tag;
   const description = sanitizeText(input.description, VALIDATION_LIMITS.teamDescriptionMax);
 
-  if (name.length < VALIDATION_LIMITS.teamNameMin) {
-    throw new Error('Название команды должно содержать минимум 2 символа.');
-  }
-  if (tag.length < VALIDATION_LIMITS.teamTagMin || !VALIDATION_LIMITS.teamTagPattern.test(tag)) {
-    throw new Error('Тег команды должен состоять из 2–5 заглавных латинских букв или цифр.');
-  }
-
-  const teamId = input.presetTeamId ? input.presetTeamId : makeId('team');
-  if (input.presetTeamId) {
-    const existingSnap = await getDoc(doc(db, 'teams', teamId));
-    if (existingSnap.exists()) {
-      throw new Error('Этот турнирный слот команды уже занят другим капитаном.');
-    }
+  const existingSnap = await getDoc(doc(db, 'teams', teamId));
+  if (existingSnap.exists()) {
+    throw new Error('Этот турнирный слот команды уже занят другим капитаном.');
   }
 
   const now = serverTimestamp();
@@ -309,7 +302,7 @@ export async function createTeamAsCaptain(player: PlayerProfile, input: CreateTe
     tag,
     captainId: player.uid,
     captainNickname: player.nickname,
-    emblemId: input.emblemId,
+    emblemId: preset.emblemId,
     description,
     region: input.region,
     neededRoles: input.neededRoles.slice(0, 5),
@@ -321,16 +314,20 @@ export async function createTeamAsCaptain(player: PlayerProfile, input: CreateTe
     updatedAt: now,
   });
 
+  const safePrimaryRole = normalizePrimaryRole(player.primaryRole);
+  const safeSecondaryRole = normalizeSecondaryRole(player.secondaryRole);
+  const safeRankTier = normalizeRankTier(player.rankTier);
+
   batch.set(rosterRef, {
     memberId: player.uid,
     uid: player.uid,
     isManual: false,
     nickname: player.nickname,
     gameTag: player.gameTag,
-    primaryRole: player.primaryRole,
-    rosterSlotRole: input.captainSlotRole,
-    rankTier: player.rankTier,
-    mmr: player.mmr,
+    primaryRole: safePrimaryRole,
+    rosterSlotRole: normalizeSlotRole(input.captainSlotRole),
+    rankTier: safeRankTier,
+    mmr: clampInt(player.mmr, VALIDATION_LIMITS.mmrMin, VALIDATION_LIMITS.mmrMax),
     roleInTeam: 'captain',
     sourceRequestId: '',
     joinedAt: now,
@@ -342,6 +339,9 @@ export async function createTeamAsCaptain(player: PlayerProfile, input: CreateTe
     teamName: name,
     teamRole: 'captain',
     isFreeAgent: false,
+    primaryRole: safePrimaryRole,
+    secondaryRole: safeSecondaryRole,
+    rankTier: safeRankTier,
     updatedAt: now,
   });
 
@@ -354,9 +354,6 @@ export async function createTeamAsCaptain(player: PlayerProfile, input: CreateTe
 }
 
 export interface UpdateTeamInput {
-  name: string;
-  tag: string;
-  emblemId: EmblemId;
   description: string;
   region: RegionCode;
   neededRoles: SlotRole[];
@@ -365,23 +362,11 @@ export interface UpdateTeamInput {
 }
 
 export async function updateTeamDetails(teamId: string, input: UpdateTeamInput): Promise<void> {
-  const name = sanitizeText(input.name, VALIDATION_LIMITS.teamNameMax);
-  const tag = sanitizeText(input.tag.toUpperCase(), VALIDATION_LIMITS.teamTagMax);
   const description = sanitizeText(input.description, VALIDATION_LIMITS.teamDescriptionMax);
-
-  if (name.length < VALIDATION_LIMITS.teamNameMin) {
-    throw new Error('Название команды должно содержать минимум 2 символа.');
-  }
-  if (tag.length < VALIDATION_LIMITS.teamTagMin || !VALIDATION_LIMITS.teamTagPattern.test(tag)) {
-    throw new Error('Тег команды должен состоять из 2–5 заглавных латинских букв или цифр.');
-  }
 
   const path = `teams/${teamId}`;
   try {
     await updateDoc(doc(db, 'teams', teamId), {
-      name,
-      tag,
-      emblemId: input.emblemId,
       description,
       region: input.region,
       neededRoles: input.neededRoles.slice(0, 5),

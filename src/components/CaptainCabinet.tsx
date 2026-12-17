@@ -13,7 +13,6 @@ import {
   updateTeamDetails,
 } from '../services/tournamentService';
 import {
-  EMBLEM_PRESETS,
   PRESET_TOURNAMENT_TEAMS,
   PRIMARY_ROLES,
   RANK_TIERS,
@@ -22,7 +21,6 @@ import {
   TEAM_STATUS_LABELS,
   VALIDATION_LIMITS,
   type AppSection,
-  type EmblemId,
   type PlayerProfile,
   type PrimaryRole,
   type RankTier,
@@ -76,9 +74,6 @@ export function CaptainCabinet({
   onRefresh,
   onNotify,
 }: CaptainCabinetProps) {
-  const [teamName, setTeamName] = useState('');
-  const [teamTag, setTeamTag] = useState('');
-  const [emblemId, setEmblemId] = useState<EmblemId>('blood_fox');
   const [region, setRegion] = useState<RegionCode>('RU');
   const [description, setDescription] = useState('');
   const [neededRoles, setNeededRoles] = useState<SlotRole[]>(['Лес', 'Саппорт']);
@@ -103,18 +98,10 @@ export function CaptainCabinet({
 
   const claimedIds = new Set(teams.map((t) => t.id));
   const availablePresets = PRESET_TOURNAMENT_TEAMS.filter((p) => !claimedIds.has(p.id));
-
-  // Pre-fill when user picks a preset team slot
-  useEffect(() => {
-    if (player?.teamRole === 'captain' && player.teamId) return;
-    if (!selectedPresetTeamId) return;
-    const preset = PRESET_TOURNAMENT_TEAMS.find((p) => p.id === selectedPresetTeamId);
-    if (preset) {
-      setTeamName(preset.name);
-      setTeamTag(preset.tag);
-      setEmblemId(preset.emblemId);
-    }
-  }, [selectedPresetTeamId, player?.teamId, player?.teamRole]);
+  const selectedPreset =
+    PRESET_TOURNAMENT_TEAMS.find(
+      (p) => p.id === selectedPresetTeamId && !claimedIds.has(p.id)
+    ) || null;
 
   const loadCaptainTeam = async (teamId: string) => {
     setLoadingTeam(true);
@@ -126,9 +113,6 @@ export function CaptainCabinet({
       setTeam(teamData);
       setRoster(rosterData);
       if (teamData) {
-        setTeamName(teamData.name);
-        setTeamTag(teamData.tag);
-        setEmblemId(teamData.emblemId);
         setRegion(teamData.region);
         setDescription(teamData.description);
         setNeededRoles(teamData.neededRoles);
@@ -166,7 +150,7 @@ export function CaptainCabinet({
             Кабинет капитана · ANIMAL PARTY
           </h1>
           <p className="text-sm text-[#c9bdab] leading-relaxed">
-            Войдите через Google-аккаунт, чтобы занять готовую команду турнира или создать свой состав и приглашать свободных игроков.
+            Войдите через Google-аккаунт, чтобы выбрать свободную команду из пула турнира и приглашать свободных игроков.
           </p>
         </div>
         <button
@@ -236,13 +220,14 @@ export function CaptainCabinet({
 
   const handleCreateTeam = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!selectedPreset) {
+      onNotify('error', 'Выберите свободную команду из пула турнира.');
+      return;
+    }
     setSavingTeam(true);
     try {
       await createTeamAsCaptain(player, {
-        presetTeamId: selectedPresetTeamId || undefined,
-        name: teamName,
-        tag: teamTag,
-        emblemId,
+        presetTeamId: selectedPreset.id,
         description,
         region,
         neededRoles,
@@ -250,10 +235,10 @@ export function CaptainCabinet({
         captainSlotRole,
       });
       onSelectPresetTeamId(null);
-      onNotify('success', `Команда «${teamName}» занята! Вы назначены капитаном.`);
+      onNotify('success', `Команда «${selectedPreset.name}» занята! Вы назначены капитаном.`);
       await onRefresh();
     } catch (err) {
-      onNotify('error', err instanceof Error ? err.message : 'Ошибка создания команды.');
+      onNotify('error', err instanceof Error ? err.message : 'Ошибка выбора команды.');
     } finally {
       setSavingTeam(false);
     }
@@ -264,10 +249,10 @@ export function CaptainCabinet({
       <div className="space-y-8">
         <div className="border-b border-[#59452b] pb-6 space-y-1.5">
           <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#f3ecdd] tracking-tight">
-            Выбор команды Animal Party
+            Выбор команды из пула Animal Party
           </h1>
           <p className="text-sm text-[#bdae92]">
-            Выберите свободный слот из 15 готовых команд турнира или создайте собственный состав
+            Создание собственных команд отключено — выберите свободную команду из 15 официальных слотов турнира
           </p>
         </div>
 
@@ -275,228 +260,211 @@ export function CaptainCabinet({
         <section className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-semibold text-[#f3ecdd]">
-              Свободные команды сетки ({availablePresets.length} из 15)
+              Свободные команды пула ({availablePresets.length} из 15)
             </h2>
-            {selectedPresetTeamId && (
-              <button
-                type="button"
-                onClick={() => {
-                  onSelectPresetTeamId(null);
-                  setTeamName('');
-                  setTeamTag('');
-                }}
-                className="min-h-[36px] px-2 text-xs text-[#f1d581] hover:text-white"
-              >
-                Создать своё название вместо готового слота
-              </button>
+            {selectedPreset && (
+              <span className="text-xs text-[#f1d581]">
+                Выбрана: {selectedPreset.name} [{selectedPreset.tag}]
+              </span>
             )}
           </div>
 
-          <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5 sm:gap-3">
-            {availablePresets.map((preset) => {
-              const isSelected = selectedPresetTeamId === preset.id;
-              return (
+          {availablePresets.length === 0 ? (
+            <div className="bg-[#17130f] border border-[#59452b] rounded-xl p-6 text-center space-y-3">
+              <p className="text-sm text-[#f3ecdd] font-medium">
+                Все 15 команд из турнирного пула уже заняты капитанами.
+              </p>
+              <p className="text-xs text-[#bdae92]">
+                Вы можете подать заявку в один из существующих составов или открыть анкету в пуле свободных игроков.
+              </p>
+              <div className="flex flex-wrap justify-center gap-3 pt-1">
                 <button
-                  key={preset.id}
                   type="button"
-                  onClick={() => onSelectPresetTeamId(preset.id)}
-                  className={`text-left rounded-lg border p-2.5 min-h-[58px] flex items-center gap-2.5 transition-colors ${
-                    isSelected
-                      ? 'bg-[#d8ad48]/20 border-[#d8ad48] text-[#f1d581]'
-                      : 'bg-[#17130f] border-[#59452b] text-[#f3ecdd] hover:border-[#d8ad48]/60'
-                  }`}
+                  onClick={() => onNavigate('teams')}
+                  className="min-h-[42px] px-4 py-2 rounded-lg bg-[#d8ad48] hover:bg-[#f1d581] text-xs font-bold text-[#211810]"
                 >
-                  <EmblemGraphic
-                    emblemId={preset.emblemId}
-                    teamId={preset.id}
-                    teamTag={preset.tag}
-                    sizeClass="w-10 h-10"
-                  />
-                  <div className="min-w-0">
-                    <div className="text-xs font-semibold truncate">{preset.name}</div>
-                    <div className="text-[11px] font-mono text-[#c9bdab]">
-                      [{preset.tag}] {preset.isReserve ? '· Резерв' : ''}
-                    </div>
-                  </div>
+                  Смотреть команды
                 </button>
-              );
-            })}
-          </div>
-        </section>
-
-        <form
-          onSubmit={handleCreateTeam}
-          className="max-w-3xl bg-[#17130f] border border-[#59452b] rounded-xl p-5 sm:p-8 space-y-6"
-        >
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="sm:col-span-2 space-y-1.5">
-              <label htmlFor="tm-name" className="block text-xs font-medium text-[#d8c9a9]">
-                Название команды *
-              </label>
-              <input
-                id="tm-name"
-                type="text"
-                required
-                minLength={VALIDATION_LIMITS.teamNameMin}
-                maxLength={VALIDATION_LIMITS.teamNameMax}
-                value={teamName}
-                onChange={(e) => setTeamName(e.target.value)}
-                placeholder="Например: Blood Fox"
-                className="w-full min-h-[44px] px-3.5 rounded-lg bg-[#100f0c] border border-[#59452b] text-sm text-[#f3ecdd] placeholder:text-[#a8987c] focus:outline-none focus:border-[#d8ad48]"
-              />
+                <button
+                  type="button"
+                  onClick={() => onNavigate('player')}
+                  className="min-h-[42px] px-4 py-2 rounded-lg border border-[#745b36] text-xs font-medium text-[#f3ecdd]"
+                >
+                  Кабинет игрока
+                </button>
+              </div>
             </div>
-
-            <div className="space-y-1.5">
-              <label htmlFor="tm-tag" className="block text-xs font-medium text-[#d8c9a9]">
-                Тег (2–5 A-Z) *
-              </label>
-              <input
-                id="tm-tag"
-                type="text"
-                required
-                minLength={VALIDATION_LIMITS.teamTagMin}
-                maxLength={VALIDATION_LIMITS.teamTagMax}
-                value={teamTag}
-                onChange={(e) => setTeamTag(e.target.value.toUpperCase())}
-                placeholder="FOX"
-                className="w-full min-h-[44px] px-3.5 rounded-lg bg-[#100f0c] border border-[#59452b] text-sm font-mono uppercase text-[#f3ecdd] placeholder:text-[#a8987c] focus:outline-none focus:border-[#d8ad48]"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <label htmlFor="tm-region" className="block text-xs font-medium text-[#d8c9a9]">
-                Сервер / регион
-              </label>
-              <select
-                id="tm-region"
-                value={region}
-                onChange={(e) => setRegion(e.target.value as RegionCode)}
-                className="w-full min-h-[44px] px-3.5 rounded-lg bg-[#100f0c] border border-[#59452b] text-sm text-[#f3ecdd] focus:outline-none focus:border-[#d8ad48]"
-              >
-                {REGIONS.map((reg) => (
-                  <option key={reg} value={reg}>
-                    {reg}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="space-y-1.5">
-              <label htmlFor="tm-cap-role" className="block text-xs font-medium text-[#d8c9a9]">
-                Ваша линия в составе
-              </label>
-              <select
-                id="tm-cap-role"
-                value={captainSlotRole}
-                onChange={(e) => setCaptainSlotRole(e.target.value as SlotRole)}
-                className="w-full min-h-[44px] px-3.5 rounded-lg bg-[#100f0c] border border-[#59452b] text-sm text-[#f3ecdd] focus:outline-none focus:border-[#d8ad48]"
-              >
-                {SLOT_ROLES.map((r) => (
-                  <option key={r} value={r}>
-                    {r}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <span className="block text-xs font-medium text-[#d8c9a9]">
-              Логотип команды (если не выбран готовый слот)
-            </span>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-              {EMBLEM_PRESETS.map((preset) => {
-                const selected = emblemId === preset.id;
+          ) : (
+            <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5 sm:gap-3">
+              {availablePresets.map((preset) => {
+                const isSelected = selectedPreset?.id === preset.id;
                 return (
                   <button
                     key={preset.id}
                     type="button"
-                    onClick={() => setEmblemId(preset.id)}
-                    className={`min-h-[48px] p-2 rounded-lg border flex items-center gap-2.5 transition-colors ${
-                      selected
+                    onClick={() => onSelectPresetTeamId(preset.id)}
+                    className={`text-left rounded-lg border p-2.5 min-h-[58px] flex items-center gap-2.5 transition-colors ${
+                      isSelected
                         ? 'bg-[#d8ad48]/20 border-[#d8ad48] text-[#f1d581]'
-                        : 'bg-[#100f0c] border-[#59452b] text-[#c9bdab] hover:text-white'
+                        : 'bg-[#17130f] border-[#59452b] text-[#f3ecdd] hover:border-[#d8ad48]/60'
                     }`}
                   >
                     <EmblemGraphic
-                      emblemId={preset.id}
-                      teamTag={teamTag || 'AP'}
-                      sizeClass="w-8 h-8"
+                      emblemId={preset.emblemId}
+                      teamId={preset.id}
+                      teamTag={preset.tag}
+                      sizeClass="w-10 h-10"
                     />
-                    <span className="text-xs truncate">{preset.label}</span>
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold truncate">{preset.name}</div>
+                      <div className="text-[11px] font-mono text-[#c9bdab]">
+                        [{preset.tag}] {preset.isReserve ? '· Резерв' : ''}
+                      </div>
+                    </div>
                   </button>
                 );
               })}
             </div>
-          </div>
+          )}
+        </section>
 
-          <div className="space-y-2">
-            <span className="block text-xs font-medium text-[#d8c9a9]">
-              Кого ищете в состав (до 5 позиций)
-            </span>
-            <div className="flex flex-wrap gap-2">
-              {SLOT_ROLES.map((role) => {
-                const active = neededRoles.includes(role);
-                return (
-                  <button
-                    key={role}
-                    type="button"
-                    onClick={() => toggleNeededRole(role)}
-                    className={`min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-semibold border inline-flex items-center gap-1.5 transition-colors ${
-                      active
-                        ? 'bg-[#d8ad48] border-[#d8ad48] text-[#211810]'
-                        : 'bg-[#100f0c] border-[#59452b] text-[#c9bdab] hover:text-white'
-                    }`}
-                  >
-                    <RoleIcon role={role} className="w-4 h-4" />
-                    <span>{role}</span>
-                  </button>
-                );
-              })}
+        {availablePresets.length > 0 && (
+          <form
+            onSubmit={handleCreateTeam}
+            className="max-w-3xl bg-[#17130f] border border-[#59452b] rounded-xl p-5 sm:p-8 space-y-6"
+          >
+            {selectedPreset ? (
+              <div className="flex items-center gap-3.5 p-3.5 rounded-lg bg-[#211a12] border border-[#745b36]">
+                <EmblemGraphic
+                  emblemId={selectedPreset.emblemId}
+                  teamId={selectedPreset.id}
+                  teamTag={selectedPreset.tag}
+                  sizeClass="w-12 h-12"
+                />
+                <div className="min-w-0">
+                  <div className="text-sm font-bold text-[#f3ecdd] truncate">
+                    {selectedPreset.name}{' '}
+                    <span className="font-mono text-xs text-[#f1d581]">
+                      [{selectedPreset.tag}]
+                    </span>
+                  </div>
+                  <div className="text-xs text-[#c9bdab]">
+                    {selectedPreset.isReserve
+                      ? `${selectedPreset.reserveLabel || 'Резерв'} · слот пула`
+                      : 'Основной слот турнира'}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="p-3.5 rounded-lg bg-[#100f0c] border border-[#59452b] text-xs text-[#f1d581]">
+                Нажмите на любую свободную команду из пула выше, чтобы выбрать её для регистрации.
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <label htmlFor="tm-region" className="block text-xs font-medium text-[#d8c9a9]">
+                  Сервер / регион
+                </label>
+                <select
+                  id="tm-region"
+                  value={region}
+                  onChange={(e) => setRegion(e.target.value as RegionCode)}
+                  className="w-full min-h-[44px] px-3.5 rounded-lg bg-[#100f0c] border border-[#59452b] text-sm text-[#f3ecdd] focus:outline-none focus:border-[#d8ad48]"
+                >
+                  {REGIONS.map((reg) => (
+                    <option key={reg} value={reg}>
+                      {reg}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="tm-cap-role" className="block text-xs font-medium text-[#d8c9a9]">
+                  Ваша линия в составе
+                </label>
+                <select
+                  id="tm-cap-role"
+                  value={captainSlotRole}
+                  onChange={(e) => setCaptainSlotRole(e.target.value as SlotRole)}
+                  className="w-full min-h-[44px] px-3.5 rounded-lg bg-[#100f0c] border border-[#59452b] text-sm text-[#f3ecdd] focus:outline-none focus:border-[#d8ad48]"
+                >
+                  {SLOT_ROLES.map((r) => (
+                    <option key={r} value={r}>
+                      {r}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
-          </div>
 
-          <div className="space-y-1.5">
-            <label htmlFor="tm-desc" className="block text-xs font-medium text-[#d8c9a9]">
-              Описание команды и требования к игрокам
-            </label>
-            <textarea
-              id="tm-desc"
-              rows={3}
-              maxLength={VALIDATION_LIMITS.teamDescriptionMax}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="График тренировок, цели на турнир, требования по пулу чемпионов..."
-              className="w-full p-3.5 rounded-lg bg-[#100f0c] border border-[#59452b] text-sm text-[#f3ecdd] placeholder:text-[#a8987c] focus:outline-none focus:border-[#d8ad48]"
-            />
-          </div>
+            <div className="space-y-2">
+              <span className="block text-xs font-medium text-[#d8c9a9]">
+                Кого ищете в состав (до 5 позиций)
+              </span>
+              <div className="flex flex-wrap gap-2">
+                {SLOT_ROLES.map((role) => {
+                  const active = neededRoles.includes(role);
+                  return (
+                    <button
+                      key={role}
+                      type="button"
+                      onClick={() => toggleNeededRole(role)}
+                      className={`min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-semibold border inline-flex items-center gap-1.5 transition-colors ${
+                        active
+                          ? 'bg-[#d8ad48] border-[#d8ad48] text-[#211810]'
+                          : 'bg-[#100f0c] border-[#59452b] text-[#c9bdab] hover:text-white'
+                      }`}
+                    >
+                      <RoleIcon role={role} className="w-4 h-4" />
+                      <span>{role}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
-          <div className="pt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t border-[#4d3c27]">
-            <label className="flex items-center gap-2.5 text-sm text-[#f3ecdd] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={isRecruiting}
-                onChange={(e) => setIsRecruiting(e.target.checked)}
-                className="h-5 w-5 rounded accent-[#d8ad48] shrink-0"
+            <div className="space-y-1.5">
+              <label htmlFor="tm-desc" className="block text-xs font-medium text-[#d8c9a9]">
+                Описание команды и требования к игрокам
+              </label>
+              <textarea
+                id="tm-desc"
+                rows={3}
+                maxLength={VALIDATION_LIMITS.teamDescriptionMax}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="График тренировок, цели на турнир, требования по пулу чемпионов..."
+                className="w-full p-3.5 rounded-lg bg-[#100f0c] border border-[#59452b] text-sm text-[#f3ecdd] placeholder:text-[#a8987c] focus:outline-none focus:border-[#d8ad48]"
               />
-              <span>Открыть приём заявок сразу после регистрации</span>
-            </label>
+            </div>
 
-            <button
-              type="submit"
-              disabled={savingTeam}
-              className="min-h-[44px] w-full sm:w-auto px-6 py-2.5 rounded-lg bg-[#d8ad48] hover:bg-[#f1d581] disabled:opacity-60 text-sm font-bold text-[#211810] transition-colors whitespace-nowrap"
-            >
-              {savingTeam
-                ? 'Сохранение...'
-                : selectedPresetTeamId
-                  ? 'Занять выбранный слот'
-                  : 'Создать команду'}
-            </button>
-          </div>
-        </form>
+            <div className="pt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t border-[#4d3c27]">
+              <label className="flex items-center gap-2.5 text-sm text-[#f3ecdd] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={isRecruiting}
+                  onChange={(e) => setIsRecruiting(e.target.checked)}
+                  className="h-5 w-5 rounded accent-[#d8ad48] shrink-0"
+                />
+                <span>Открыть приём заявок сразу после выбора команды</span>
+              </label>
+
+              <button
+                type="submit"
+                disabled={savingTeam || !selectedPreset}
+                className="min-h-[44px] w-full sm:w-auto px-6 py-2.5 rounded-lg bg-[#d8ad48] hover:bg-[#f1d581] disabled:opacity-50 text-sm font-bold text-[#211810] transition-colors whitespace-nowrap"
+              >
+                {savingTeam
+                  ? 'Сохранение...'
+                  : selectedPreset
+                    ? `Занять команду «${selectedPreset.name}»`
+                    : 'Сначала выберите команду выше'}
+              </button>
+            </div>
+          </form>
+        )}
       </div>
     );
   }
@@ -521,9 +489,6 @@ export function CaptainCabinet({
     setSavingTeam(true);
     try {
       await updateTeamDetails(team.id, {
-        name: teamName,
-        tag: teamTag,
-        emblemId,
         description,
         region,
         neededRoles,
@@ -1117,36 +1082,21 @@ export function CaptainCabinet({
                 Настройки и заявка на турнир
               </h2>
 
-              <div className="grid grid-cols-3 gap-3">
-                <div className="col-span-2 space-y-1">
-                  <label htmlFor="edit-tm-name" className="text-xs text-[#d8c9a9]">
-                    Название
-                  </label>
-                  <input
-                    id="edit-tm-name"
-                    type="text"
-                    required
-                    minLength={VALIDATION_LIMITS.teamNameMin}
-                    maxLength={VALIDATION_LIMITS.teamNameMax}
-                    value={teamName}
-                    onChange={(e) => setTeamName(e.target.value)}
-                    className="w-full min-h-[42px] px-3 rounded-lg bg-[#100f0c] border border-[#59452b] text-sm text-[#f3ecdd]"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label htmlFor="edit-tm-tag" className="text-xs text-[#d8c9a9]">
-                    Тег
-                  </label>
-                  <input
-                    id="edit-tm-tag"
-                    type="text"
-                    required
-                    minLength={VALIDATION_LIMITS.teamTagMin}
-                    maxLength={VALIDATION_LIMITS.teamTagMax}
-                    value={teamTag}
-                    onChange={(e) => setTeamTag(e.target.value.toUpperCase())}
-                    className="w-full min-h-[42px] px-3 rounded-lg bg-[#100f0c] border border-[#59452b] text-sm font-mono uppercase text-[#f3ecdd]"
-                  />
+              <div className="flex items-center gap-3 p-3 rounded-lg bg-[#211a12] border border-[#59452b]">
+                <EmblemGraphic
+                  emblemId={team.emblemId}
+                  teamId={team.id}
+                  teamTag={team.tag}
+                  sizeClass="w-10 h-10"
+                />
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold text-[#f3ecdd] truncate">
+                    {team.name}{' '}
+                    <span className="font-mono text-xs text-[#f1d581]">[{team.tag}]</span>
+                  </div>
+                  <div className="text-[11px] text-[#a8987c]">
+                    Команда из турнирного пула (название и логотип закреплены)
+                  </div>
                 </div>
               </div>
 
@@ -1183,31 +1133,6 @@ export function CaptainCabinet({
                     <option value="ready">Состав укомплектован</option>
                     <option value="registered">Заявлена на турнир</option>
                   </select>
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <span className="text-xs text-[#d8c9a9]">Логотип команды</span>
-                <div className="grid grid-cols-2 gap-2">
-                  {EMBLEM_PRESETS.map((preset) => (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      onClick={() => setEmblemId(preset.id)}
-                      className={`min-h-[42px] p-2 rounded-lg border flex items-center gap-2 text-xs transition-colors ${
-                        emblemId === preset.id
-                          ? 'bg-[#d8ad48]/20 border-[#d8ad48] text-[#f1d581]'
-                          : 'bg-[#100f0c] border-[#59452b] text-[#c9bdab] hover:text-white'
-                      }`}
-                    >
-                      <EmblemGraphic
-                        emblemId={preset.id}
-                        teamTag={teamTag}
-                        sizeClass="w-7 h-7"
-                      />
-                      <span className="truncate">{preset.label}</span>
-                    </button>
-                  ))}
                 </div>
               </div>
 

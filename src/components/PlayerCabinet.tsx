@@ -9,14 +9,12 @@ import {
   savePlayerAccount,
 } from '../services/tournamentService';
 import {
-  AVATAR_PRESETS,
   PRIMARY_ROLES,
   RANK_TIERS,
   SECONDARY_ROLES,
   TEAM_STATUS_LABELS,
   VALIDATION_LIMITS,
   type AppSection,
-  type AvatarId,
   type PlayerProfile,
   type PrimaryRole,
   type RankTier,
@@ -78,7 +76,6 @@ export function PlayerCabinet({
   const [rankTier, setRankTier] = useState<RankTier>('Мастер');
   const [mmr, setMmr] = useState<number>(20);
   const [bio, setBio] = useState('');
-  const [avatarId, setAvatarId] = useState<AvatarId>('amber');
   const [isFreeAgent, setIsFreeAgent] = useState(true);
   const [contactHandle, setContactHandle] = useState('');
   const [saving, setSaving] = useState(false);
@@ -99,7 +96,6 @@ export function PlayerCabinet({
       setRankTier(player.rankTier);
       setMmr(player.mmr);
       setBio(player.bio);
-      setAvatarId(player.avatarId);
       setIsFreeAgent(player.isFreeAgent);
     } else if (user?.displayName) {
       const cleanName = user.displayName
@@ -212,7 +208,7 @@ export function PlayerCabinet({
           rankTier,
           mmr,
           bio,
-          avatarId,
+          avatarId: player?.avatarId || 'amber',
           isFreeAgent: player?.teamId ? false : isFreeAgent,
           contactHandle,
         },
@@ -465,28 +461,6 @@ export function PlayerCabinet({
               placeholder="Основные чемпионы, опыт турниров, удобное время игр..."
               className="w-full p-3.5 rounded-lg bg-[#100f0c] border border-[#59452b] text-sm text-[#f3ecdd] placeholder:text-[#a8987c] focus:outline-none focus:border-[#d8ad48]"
             />
-          </div>
-
-          <div className="space-y-2">
-            <span className="block text-xs font-medium text-[#d8c9a9]">
-              Цвет карточки
-            </span>
-            <div className="flex flex-wrap gap-2">
-              {AVATAR_PRESETS.map((preset) => (
-                <button
-                  key={preset.id}
-                  type="button"
-                  onClick={() => setAvatarId(preset.id)}
-                  className={`min-h-[40px] px-3.5 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
-                    avatarId === preset.id
-                      ? 'bg-[#d8ad48]/20 border-[#d8ad48] text-[#f1d581]'
-                      : 'bg-[#100f0c] border-[#59452b] text-[#c9bdab] hover:text-white'
-                  }`}
-                >
-                  {preset.label}
-                </button>
-              ))}
-            </div>
           </div>
 
           <div className="pt-3 border-t border-[#4d3c27] flex items-start justify-between gap-4">

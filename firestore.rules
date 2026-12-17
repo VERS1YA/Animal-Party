@@ -59,6 +59,14 @@ service cloud.firestore {
       return region in ['RU', 'CIS', 'EUW', 'TR'];
     }
 
+    function isPresetTeamId(teamId) {
+      return teamId in [
+        'blood_fox', 'blue_stallion', 'crimson_raven', 'dire_wolf', 'shadow_panther',
+        'frost_shark', 'grave_lynx', 'ironclad_rhino', 'iron_bear', 'raging_gorilla',
+        'reserve_team_1', 'reserve_team_2', 'reserve_team_3', 'reserve_team_4', 'reserve_team_5'
+      ];
+    }
+
     function isTeamCaptain(teamId) {
       return isSignedIn() &&
         exists(/databases/$(database)/documents/teams/$(teamId)) &&
@@ -217,10 +225,10 @@ service cloud.firestore {
     // 2. Player Profiles & Free Agent Pool
     match /players/{uid} {
       allow get: if isValidId(uid) && (
-        resource.data.isFreeAgent == true
-        || (isSignedIn() && (
-          uid == request.auth.uid
-          || (resource.data.teamId != '' && exists(/databases/$(database)/documents/teams/$(resource.data.teamId)/roster/$(request.auth.uid)))
+        (isSignedIn() && uid == request.auth.uid)
+        || (resource != null && (
+          resource.data.isFreeAgent == true
+          || (isSignedIn() && resource.data.teamId != '' && exists(/databases/$(database)/documents/teams/$(resource.data.teamId)/roster/$(request.auth.uid)))
         ))
       );
       allow list: if resource.data.isFreeAgent == true
@@ -256,7 +264,10 @@ service cloud.firestore {
             && incoming().teamId != ''
             && incoming().teamRole == 'captain'
             && incoming().isFreeAgent == false
-            && incoming().diff(existing()).affectedKeys().hasOnly(['teamId', 'teamName', 'teamRole', 'isFreeAgent', 'updatedAt'])
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'teamId', 'teamName', 'teamRole', 'isFreeAgent',
+              'primaryRole', 'secondaryRole', 'rankTier', 'updatedAt'
+            ])
             && getAfter(/databases/$(database)/documents/teams/$(incoming().teamId)).data.captainId == request.auth.uid
           )
           ||
@@ -266,7 +277,10 @@ service cloud.firestore {
             && incoming().teamId != ''
             && incoming().teamRole == 'member'
             && incoming().isFreeAgent == false
-            && incoming().diff(existing()).affectedKeys().hasOnly(['teamId', 'teamName', 'teamRole', 'isFreeAgent', 'updatedAt'])
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'teamId', 'teamName', 'teamRole', 'isFreeAgent',
+              'primaryRole', 'secondaryRole', 'rankTier', 'updatedAt'
+            ])
             && (uid == request.auth.uid || isTeamCaptain(incoming().teamId))
             && existsAfter(/databases/$(database)/documents/teams/$(incoming().teamId)/roster/$(uid))
           )
@@ -301,7 +315,8 @@ service cloud.firestore {
     // 3. Teams Directory & Captain Management
     match /teams/{teamId} {
       allow get: if isValidId(teamId) && (
-        resource.data.isPublic == true
+        resource == null
+        || resource.data.isPublic == true
         || (isSignedIn() && (
           resource.data.captainId == request.auth.uid
           || exists(/databases/$(database)/documents/teams/$(teamId)/roster/$(request.auth.uid))
@@ -310,6 +325,7 @@ service cloud.firestore {
       allow list: if resource.data.isPublic == true
         || (isSignedIn() && resource.data.captainId == request.auth.uid);
       allow create: if isSignedIn() && isVerified() && isValidId(teamId)
+        && isPresetTeamId(teamId)
         && isValidTeam(incoming())
         && incoming().id == teamId
         && incoming().captainId == request.auth.uid
@@ -330,8 +346,7 @@ service cloud.firestore {
           (
             existing().captainId == request.auth.uid
             && incoming().diff(existing()).affectedKeys().hasOnly([
-              'name', 'tag', 'emblemId', 'description', 'region',
-              'neededRoles', 'isRecruiting', 'status', 'updatedAt'
+              'description', 'region', 'neededRoles', 'isRecruiting', 'status', 'updatedAt'
             ])
           )
           ||

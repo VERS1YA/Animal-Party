@@ -121,10 +121,10 @@ export function OverviewSection({
       >
         <div className="p-4 sm:p-6 bg-[#17130f] space-y-1">
           <div className="text-xs text-[#a8987c]">Даты проведения</div>
-          <div className="font-mono text-lg sm:text-2xl font-semibold text-[#f3ecdd] tabular-nums">
-            15–31.01.2027
+          <div className="font-mono text-base sm:text-xl font-semibold text-[#f3ecdd] tabular-nums">
+            15–31 января 2027
           </div>
-          <div className="text-xs text-[#c9bdab]">Заявки до 13.01.2027</div>
+          <div className="text-xs text-[#c9bdab]">Заявки до 13 января</div>
         </div>
 
         <div className="p-4 sm:p-6 bg-[#17130f] space-y-1">
