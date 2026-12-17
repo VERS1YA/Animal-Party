@@ -1,0 +1,487 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default Deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidRole(role) {
+      return role in ['Барон', 'Лес', 'Мид', 'Адк', 'Саппорт'];
+    }
+
+    function isValidSecondaryRole(role) {
+      return role in ['Барон', 'Лес', 'Мид', 'Адк', 'Саппорт', 'Универсал'];
+    }
+
+    function isValidSlotRole(role) {
+      return role in ['Барон', 'Лес', 'Мид', 'Адк', 'Саппорт', 'Запасной'];
+    }
+
+    function isValidRank(rank) {
+      return rank in ['Мастер', 'Грандмастер', 'Претендент', 'Суверен'];
+    }
+
+    function isValidAvatarId(avatarId) {
+      return avatarId in ['cobalt', 'crimson', 'emerald', 'slate', 'amber', 'steel'];
+    }
+
+    function isValidEmblemId(emblemId) {
+      return emblemId in [
+        'blood_fox', 'blue_stallion', 'crimson_raven', 'dire_wolf', 'shadow_panther',
+        'frost_shark', 'grave_lynx', 'ironclad_rhino', 'iron_bear', 'raging_gorilla',
+        'lion_king', 'night_owl', 'iron_mantis', 'feral_crocodile', 'steel_scorpion'
+      ];
+    }
+
+    function isValidRegion(region) {
+      return region in ['RU', 'CIS', 'EUW', 'TR'];
+    }
+
+    function isTeamCaptain(teamId) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/teams/$(teamId)) &&
+        get(/databases/$(database)/documents/teams/$(teamId)).data.captainId == request.auth.uid;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserPrivate(data) {
+      return data.keys().hasAll(['uid', 'email', 'contactHandle', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'contactHandle', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 120
+        && data.contactHandle is string && data.contactHandle.size() <= 64
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPlayer(data) {
+      return data.keys().hasAll([
+          'uid', 'nickname', 'gameTag', 'primaryRole', 'secondaryRole',
+          'rankTier', 'mmr', 'bio', 'avatarId', 'isFreeAgent',
+          'teamId', 'teamName', 'teamRole', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'nickname', 'gameTag', 'primaryRole', 'secondaryRole',
+          'rankTier', 'mmr', 'bio', 'avatarId', 'isFreeAgent',
+          'teamId', 'teamName', 'teamRole', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.nickname is string && data.nickname.size() >= 2 && data.nickname.size() <= 24
+        && data.nickname.matches('^[a-zA-Zа-яА-ЯёЁ0-9_.\\- ]+$')
+        && data.gameTag is string && data.gameTag.size() >= 2 && data.gameTag.size() <= 32
+        && isValidRole(data.primaryRole)
+        && isValidSecondaryRole(data.secondaryRole)
+        && isValidRank(data.rankTier)
+        && data.mmr is int && data.mmr >= 0 && data.mmr <= 10000
+        && data.bio is string && data.bio.size() <= 280
+        && isValidAvatarId(data.avatarId)
+        && data.isFreeAgent is bool
+        && data.teamId is string && data.teamId.size() <= 128
+        && (data.teamId == '' || isValidId(data.teamId))
+        && data.teamName is string && data.teamName.size() <= 36
+        && data.teamRole in ['none', 'member', 'captain']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTeam(data) {
+      return data.keys().hasAll([
+          'id', 'name', 'tag', 'captainId', 'captainNickname', 'emblemId',
+          'description', 'region', 'neededRoles', 'isRecruiting', 'isPublic',
+          'memberCount', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'name', 'tag', 'captainId', 'captainNickname', 'emblemId',
+          'description', 'region', 'neededRoles', 'isRecruiting', 'isPublic',
+          'memberCount', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 36
+        && data.tag is string && data.tag.size() >= 2 && data.tag.size() <= 5
+        && data.tag.matches('^[A-Z0-9]+$')
+        && isValidId(data.captainId)
+        && data.captainNickname is string && data.captainNickname.size() >= 2 && data.captainNickname.size() <= 24
+        && isValidEmblemId(data.emblemId)
+        && data.description is string && data.description.size() <= 320
+        && isValidRegion(data.region)
+        && data.neededRoles is list && data.neededRoles.size() <= 5
+        && (data.neededRoles.size() == 0 || data.neededRoles[0] is string)
+        && data.neededRoles.hasOnly(['Барон', 'Лес', 'Мид', 'Адк', 'Саппорт', 'Запасной'])
+        && data.isRecruiting is bool
+        && data.isPublic is bool
+        && data.memberCount is int && data.memberCount >= 1 && data.memberCount <= 7
+        && data.status in ['forming', 'ready', 'registered']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRosterMember(data) {
+      return data.keys().hasAll([
+          'memberId', 'uid', 'isManual', 'nickname', 'gameTag',
+          'primaryRole', 'rosterSlotRole', 'rankTier', 'mmr',
+          'roleInTeam', 'sourceRequestId', 'joinedAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'memberId', 'uid', 'isManual', 'nickname', 'gameTag',
+          'primaryRole', 'rosterSlotRole', 'rankTier', 'mmr',
+          'roleInTeam', 'sourceRequestId', 'joinedAt', 'updatedAt'
+        ])
+        && isValidId(data.memberId)
+        && data.uid is string && data.uid.size() <= 128
+        && data.isManual is bool
+        && ((!data.isManual && isValidId(data.uid) && data.uid == data.memberId) || (data.isManual && data.uid == '' && data.memberId.matches('^manual_[a-zA-Z0-9_\\-]+$')))
+        && data.nickname is string && data.nickname.size() >= 2 && data.nickname.size() <= 24
+        && data.gameTag is string && data.gameTag.size() >= 2 && data.gameTag.size() <= 32
+        && isValidRole(data.primaryRole)
+        && isValidSlotRole(data.rosterSlotRole)
+        && isValidRank(data.rankTier)
+        && data.mmr is int && data.mmr >= 0 && data.mmr <= 10000
+        && data.roleInTeam in ['captain', 'member']
+        && data.sourceRequestId is string && data.sourceRequestId.size() <= 128
+        && (data.sourceRequestId == '' || isValidId(data.sourceRequestId))
+        && data.joinedAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTeamRequest(data) {
+      return data.keys().hasAll([
+          'id', 'type', 'teamId', 'teamName', 'teamTag', 'captainId',
+          'playerId', 'playerNickname', 'playerRole', 'playerRank',
+          'playerMmr', 'desiredRole', 'message', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'type', 'teamId', 'teamName', 'teamTag', 'captainId',
+          'playerId', 'playerNickname', 'playerRole', 'playerRank',
+          'playerMmr', 'desiredRole', 'message', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.type in ['invite', 'application']
+        && isValidId(data.teamId)
+        && data.teamName is string && data.teamName.size() >= 2 && data.teamName.size() <= 36
+        && data.teamTag is string && data.teamTag.size() >= 2 && data.teamTag.size() <= 5
+        && isValidId(data.captainId)
+        && isValidId(data.playerId)
+        && data.playerNickname is string && data.playerNickname.size() >= 2 && data.playerNickname.size() <= 24
+        && isValidRole(data.playerRole)
+        && isValidRank(data.playerRank)
+        && data.playerMmr is int && data.playerMmr >= 0 && data.playerMmr <= 10000
+        && isValidSlotRole(data.desiredRole)
+        && data.message is string && data.message.size() <= 300
+        && data.status in ['pending', 'accepted', 'declined', 'cancelled']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Match Blocks ---
+
+    // 1. Private User PII (strictly owner-only)
+    match /users_private/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && request.auth.uid == uid;
+      allow list: if false;
+      allow create: if isSignedIn() && isVerified() && isValidId(uid) && request.auth.uid == uid
+        && isValidUserPrivate(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isVerified() && isValidId(uid) && request.auth.uid == uid
+        && isValidUserPrivate(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'contactHandle', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // 2. Player Profiles & Free Agent Pool
+    match /players/{uid} {
+      allow get: if isValidId(uid) && (
+        resource.data.isFreeAgent == true
+        || (isSignedIn() && (
+          uid == request.auth.uid
+          || (resource.data.teamId != '' && exists(/databases/$(database)/documents/teams/$(resource.data.teamId)/roster/$(request.auth.uid)))
+        ))
+      );
+      allow list: if resource.data.isFreeAgent == true
+        || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isSignedIn() && isVerified() && isValidId(uid) && request.auth.uid == uid
+        && isValidPlayer(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().teamId == ''
+        && incoming().teamName == ''
+        && incoming().teamRole == 'none'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isVerified() && isValidId(uid)
+        && isValidPlayer(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Player updates own profile details
+          (
+            uid == request.auth.uid
+            && (existing().teamId == '' || incoming().isFreeAgent == false)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'nickname', 'gameTag', 'primaryRole', 'secondaryRole',
+              'rankTier', 'mmr', 'bio', 'avatarId', 'isFreeAgent', 'updatedAt'
+            ])
+          )
+          ||
+          // Action 2: Player creates a team as captain
+          (
+            uid == request.auth.uid
+            && existing().teamId == ''
+            && incoming().teamId != ''
+            && incoming().teamRole == 'captain'
+            && incoming().isFreeAgent == false
+            && incoming().diff(existing()).affectedKeys().hasOnly(['teamId', 'teamName', 'teamRole', 'isFreeAgent', 'updatedAt'])
+            && getAfter(/databases/$(database)/documents/teams/$(incoming().teamId)).data.captainId == request.auth.uid
+          )
+          ||
+          // Action 3: Player joins a team as member
+          (
+            existing().teamId == ''
+            && incoming().teamId != ''
+            && incoming().teamRole == 'member'
+            && incoming().isFreeAgent == false
+            && incoming().diff(existing()).affectedKeys().hasOnly(['teamId', 'teamName', 'teamRole', 'isFreeAgent', 'updatedAt'])
+            && (uid == request.auth.uid || isTeamCaptain(incoming().teamId))
+            && existsAfter(/databases/$(database)/documents/teams/$(incoming().teamId)/roster/$(uid))
+          )
+          ||
+          // Action 4: Player leaves team or is removed by captain
+          (
+            existing().teamId != ''
+            && existing().teamRole == 'member'
+            && incoming().teamId == ''
+            && incoming().teamName == ''
+            && incoming().teamRole == 'none'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['teamId', 'teamName', 'teamRole', 'isFreeAgent', 'updatedAt'])
+            && (uid == request.auth.uid || isTeamCaptain(existing().teamId))
+            && !existsAfter(/databases/$(database)/documents/teams/$(existing().teamId)/roster/$(uid))
+          )
+          ||
+          // Action 5: Captain disbands team
+          (
+            uid == request.auth.uid
+            && existing().teamId != ''
+            && existing().teamRole == 'captain'
+            && incoming().teamId == ''
+            && incoming().teamName == ''
+            && incoming().teamRole == 'none'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['teamId', 'teamName', 'teamRole', 'isFreeAgent', 'updatedAt'])
+            && !existsAfter(/databases/$(database)/documents/teams/$(existing().teamId))
+          )
+        );
+      allow delete: if false;
+    }
+
+    // 3. Teams Directory & Captain Management
+    match /teams/{teamId} {
+      allow get: if isValidId(teamId) && (
+        resource.data.isPublic == true
+        || (isSignedIn() && (
+          resource.data.captainId == request.auth.uid
+          || exists(/databases/$(database)/documents/teams/$(teamId)/roster/$(request.auth.uid))
+        ))
+      );
+      allow list: if resource.data.isPublic == true
+        || (isSignedIn() && resource.data.captainId == request.auth.uid);
+      allow create: if isSignedIn() && isVerified() && isValidId(teamId)
+        && isValidTeam(incoming())
+        && incoming().id == teamId
+        && incoming().captainId == request.auth.uid
+        && incoming().memberCount == 1
+        && incoming().isPublic == true
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/players/$(request.auth.uid))
+        && existsAfter(/databases/$(database)/documents/teams/$(teamId)/roster/$(request.auth.uid));
+      allow update: if isSignedIn() && isVerified() && isValidId(teamId)
+        && isValidTeam(incoming())
+        && incoming().id == existing().id
+        && incoming().captainId == existing().captainId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Captain updates team profile, recruiting settings, or tournament status
+          (
+            existing().captainId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'tag', 'emblemId', 'description', 'region',
+              'neededRoles', 'isRecruiting', 'status', 'updatedAt'
+            ])
+          )
+          ||
+          // Action 2: Increment memberCount when adding a roster member
+          (
+            incoming().memberCount == existing().memberCount + 1
+            && incoming().memberCount <= 7
+            && incoming().diff(existing()).affectedKeys().hasOnly(['memberCount', 'updatedAt'])
+            && (
+              existing().captainId == request.auth.uid
+              || existsAfter(/databases/$(database)/documents/teams/$(teamId)/roster/$(request.auth.uid))
+            )
+          )
+          ||
+          // Action 3: Decrement memberCount when removing a roster member
+          (
+            incoming().memberCount == existing().memberCount - 1
+            && incoming().memberCount >= 1
+            && incoming().diff(existing()).affectedKeys().hasOnly(['memberCount', 'updatedAt'])
+            && (
+              existing().captainId == request.auth.uid
+              || (
+                exists(/databases/$(database)/documents/teams/$(teamId)/roster/$(request.auth.uid))
+                && !existsAfter(/databases/$(database)/documents/teams/$(teamId)/roster/$(request.auth.uid))
+              )
+            )
+          )
+        );
+      allow delete: if isSignedIn() && isVerified() && isValidId(teamId)
+        && existing().captainId == request.auth.uid
+        && existing().memberCount == 1;
+
+      // 4. Team Roster Subcollection (Master Gate Pattern)
+      match /roster/{memberId} {
+        allow get: if isValidId(teamId) && isValidId(memberId) && (
+          get(/databases/$(database)/documents/teams/$(teamId)).data.isPublic == true
+          || (isSignedIn() && (
+            get(/databases/$(database)/documents/teams/$(teamId)).data.captainId == request.auth.uid
+            || exists(/databases/$(database)/documents/teams/$(teamId)/roster/$(request.auth.uid))
+          ))
+        );
+        allow list: if isValidId(teamId)
+          && resource.data.roleInTeam in ['captain', 'member']
+          && (
+            get(/databases/$(database)/documents/teams/$(teamId)).data.isPublic == true
+            || (isSignedIn() && get(/databases/$(database)/documents/teams/$(teamId)).data.captainId == request.auth.uid)
+          );
+        allow create: if isSignedIn() && isVerified() && isValidId(teamId) && isValidId(memberId)
+          && isValidRosterMember(incoming())
+          && incoming().memberId == memberId
+          && incoming().joinedAt == request.time
+          && incoming().updatedAt == request.time
+          && (
+            // Captain initializes own slot when creating the team
+            (
+              memberId == request.auth.uid
+              && !incoming().isManual
+              && incoming().roleInTeam == 'captain'
+              && incoming().sourceRequestId == ''
+              && getAfter(/databases/$(database)/documents/teams/$(teamId)).data.captainId == request.auth.uid
+            )
+            ||
+            // Player joins via invite acceptance (verified pending -> accepted invite + memberCount increment)
+            (
+              memberId == request.auth.uid
+              && !incoming().isManual
+              && incoming().roleInTeam == 'member'
+              && incoming().sourceRequestId != ''
+              && exists(/databases/$(database)/documents/teams/$(teamId))
+              && get(/databases/$(database)/documents/team_requests/$(incoming().sourceRequestId)).data.type == 'invite'
+              && get(/databases/$(database)/documents/team_requests/$(incoming().sourceRequestId)).data.teamId == teamId
+              && get(/databases/$(database)/documents/team_requests/$(incoming().sourceRequestId)).data.playerId == request.auth.uid
+              && get(/databases/$(database)/documents/team_requests/$(incoming().sourceRequestId)).data.status == 'pending'
+              && getAfter(/databases/$(database)/documents/team_requests/$(incoming().sourceRequestId)).data.status == 'accepted'
+              && getAfter(/databases/$(database)/documents/teams/$(teamId)).data.memberCount == get(/databases/$(database)/documents/teams/$(teamId)).data.memberCount + 1
+            )
+            ||
+            // Captain adds a player (via accepted application or manual roster stand-in)
+            (
+              isTeamCaptain(teamId)
+              && incoming().roleInTeam == 'member'
+              && getAfter(/databases/$(database)/documents/teams/$(teamId)).data.memberCount == get(/databases/$(database)/documents/teams/$(teamId)).data.memberCount + 1
+            )
+          );
+        allow update: if isSignedIn() && isVerified() && isValidId(teamId) && isValidId(memberId)
+          && isValidRosterMember(incoming())
+          && incoming().memberId == existing().memberId
+          && incoming().uid == existing().uid
+          && incoming().isManual == existing().isManual
+          && incoming().roleInTeam == existing().roleInTeam
+          && incoming().sourceRequestId == existing().sourceRequestId
+          && incoming().joinedAt == existing().joinedAt
+          && incoming().updatedAt == request.time
+          && isTeamCaptain(teamId)
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'rosterSlotRole', 'nickname', 'gameTag', 'primaryRole', 'rankTier', 'mmr', 'updatedAt'
+          ]);
+        allow delete: if isSignedIn() && isVerified() && isValidId(teamId) && isValidId(memberId)
+          && (
+            (isTeamCaptain(teamId) && (existing().roleInTeam == 'member' || !existsAfter(/databases/$(database)/documents/teams/$(teamId))))
+            ||
+            (memberId == request.auth.uid && existing().roleInTeam == 'member')
+          );
+      }
+    }
+
+    // 5. Team Requests (Invitations & Applications)
+    match /team_requests/{requestId} {
+      allow get: if isSignedIn() && isValidId(requestId)
+        && (resource.data.playerId == request.auth.uid || resource.data.captainId == request.auth.uid);
+      allow list: if isSignedIn()
+        && (resource.data.playerId == request.auth.uid || resource.data.captainId == request.auth.uid);
+      allow create: if isSignedIn() && isVerified() && isValidId(requestId)
+        && isValidTeamRequest(incoming())
+        && incoming().id == requestId
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/teams/$(incoming().teamId))
+        && exists(/databases/$(database)/documents/players/$(incoming().playerId))
+        && (
+          (incoming().type == 'invite' && incoming().captainId == request.auth.uid && isTeamCaptain(incoming().teamId))
+          ||
+          (incoming().type == 'application' && incoming().playerId == request.auth.uid && get(/databases/$(database)/documents/teams/$(incoming().teamId)).data.captainId == incoming().captainId)
+        );
+      allow update: if isSignedIn() && isVerified() && isValidId(requestId)
+        && existing().status == 'pending'
+        && isValidTeamRequest(incoming())
+        && incoming().id == existing().id
+        && incoming().type == existing().type
+        && incoming().teamId == existing().teamId
+        && incoming().captainId == existing().captainId
+        && incoming().playerId == existing().playerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && (
+          (existing().type == 'invite' && (
+            (existing().playerId == request.auth.uid && incoming().status == 'declined')
+            || (existing().playerId == request.auth.uid && incoming().status == 'accepted' && existsAfter(/databases/$(database)/documents/teams/$(existing().teamId)/roster/$(existing().playerId)))
+            || (existing().captainId == request.auth.uid && incoming().status == 'cancelled')
+          ))
+          ||
+          (existing().type == 'application' && (
+            (existing().captainId == request.auth.uid && incoming().status == 'declined')
+            || (existing().captainId == request.auth.uid && incoming().status == 'accepted' && existsAfter(/databases/$(database)/documents/teams/$(existing().teamId)/roster/$(existing().playerId)))
+            || (existing().playerId == request.auth.uid && incoming().status == 'cancelled')
+          ))
+        );
+      allow delete: if false;
+    }
+  }
+}

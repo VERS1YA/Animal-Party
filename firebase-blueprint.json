@@ -1,0 +1,423 @@
+{
+  "entities": {
+    "UserPrivate": {
+      "title": "UserPrivate",
+      "description": "Isolated private PII data for an authenticated user (email and private messenger contact).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 120
+        },
+        "contactHandle": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "contactHandle", "createdAt", "updatedAt"]
+    },
+    "Player": {
+      "title": "Player",
+      "description": "Public tournament profile for a player account and free-agent pool listing.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nickname": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 24,
+          "pattern": "^[a-zA-Zа-яА-ЯёЁ0-9_.\\- ]+$"
+        },
+        "gameTag": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32
+        },
+        "primaryRole": {
+          "type": "string",
+          "enum": ["Барон", "Лес", "Мид", "Адк", "Саппорт"]
+        },
+        "secondaryRole": {
+          "type": "string",
+          "enum": ["Барон", "Лес", "Мид", "Адк", "Саппорт", "Универсал"]
+        },
+        "rankTier": {
+          "type": "string",
+          "enum": ["Мастер", "Грандмастер", "Претендент", "Суверен"]
+        },
+        "mmr": {
+          "type": "integer"
+        },
+        "bio": {
+          "type": "string",
+          "maxLength": 280
+        },
+        "avatarId": {
+          "type": "string",
+          "enum": ["cobalt", "crimson", "emerald", "slate", "amber", "steel"]
+        },
+        "isFreeAgent": {
+          "type": "boolean"
+        },
+        "teamId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "teamName": {
+          "type": "string",
+          "maxLength": 36
+        },
+        "teamRole": {
+          "type": "string",
+          "enum": ["none", "member", "captain"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "nickname",
+        "gameTag",
+        "primaryRole",
+        "secondaryRole",
+        "rankTier",
+        "mmr",
+        "bio",
+        "avatarId",
+        "isFreeAgent",
+        "teamId",
+        "teamName",
+        "teamRole",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Team": {
+      "title": "Team",
+      "description": "Competitive esports team registered in the tournament directory.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 36
+        },
+        "tag": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 5,
+          "pattern": "^[A-Z0-9]+$"
+        },
+        "captainId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "captainNickname": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 24
+        },
+        "emblemId": {
+          "type": "string",
+          "enum": [
+            "blood_fox",
+            "blue_stallion",
+            "crimson_raven",
+            "dire_wolf",
+            "shadow_panther",
+            "frost_shark",
+            "grave_lynx",
+            "ironclad_rhino",
+            "iron_bear",
+            "raging_gorilla",
+            "lion_king",
+            "night_owl",
+            "iron_mantis",
+            "feral_crocodile",
+            "steel_scorpion"
+          ]
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 320
+        },
+        "region": {
+          "type": "string",
+          "enum": ["RU", "CIS", "EUW", "TR"]
+        },
+        "neededRoles": {
+          "type": "array"
+        },
+        "isRecruiting": {
+          "type": "boolean"
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "memberCount": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["forming", "ready", "registered"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "tag",
+        "captainId",
+        "captainNickname",
+        "emblemId",
+        "description",
+        "region",
+        "neededRoles",
+        "isRecruiting",
+        "isPublic",
+        "memberCount",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RosterMember": {
+      "title": "RosterMember",
+      "description": "Member slot in a team's roster subcollection (both registered players and manual stand-ins).",
+      "type": "object",
+      "properties": {
+        "memberId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "isManual": {
+          "type": "boolean"
+        },
+        "nickname": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 24
+        },
+        "gameTag": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32
+        },
+        "primaryRole": {
+          "type": "string",
+          "enum": ["Барон", "Лес", "Мид", "Адк", "Саппорт"]
+        },
+        "rosterSlotRole": {
+          "type": "string",
+          "enum": ["Барон", "Лес", "Мид", "Адк", "Саппорт", "Запасной"]
+        },
+        "rankTier": {
+          "type": "string",
+          "enum": ["Мастер", "Грандмастер", "Претендент", "Суверен"]
+        },
+        "mmr": {
+          "type": "integer"
+        },
+        "roleInTeam": {
+          "type": "string",
+          "enum": ["captain", "member"]
+        },
+        "sourceRequestId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "joinedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "memberId",
+        "uid",
+        "isManual",
+        "nickname",
+        "gameTag",
+        "primaryRole",
+        "rosterSlotRole",
+        "rankTier",
+        "mmr",
+        "roleInTeam",
+        "sourceRequestId",
+        "joinedAt",
+        "updatedAt"
+      ]
+    },
+    "TeamRequest": {
+      "title": "TeamRequest",
+      "description": "Invitation from a captain to a free agent or application from a player to a team.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["invite", "application"]
+        },
+        "teamId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "teamName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 36
+        },
+        "teamTag": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 5
+        },
+        "captainId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "playerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "playerNickname": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 24
+        },
+        "playerRole": {
+          "type": "string",
+          "enum": ["Барон", "Лес", "Мид", "Адк", "Саппорт"]
+        },
+        "playerRank": {
+          "type": "string",
+          "enum": ["Мастер", "Грандмастер", "Претендент", "Суверен"]
+        },
+        "playerMmr": {
+          "type": "integer"
+        },
+        "desiredRole": {
+          "type": "string",
+          "enum": ["Барон", "Лес", "Мид", "Адк", "Саппорт", "Запасной"]
+        },
+        "message": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "accepted", "declined", "cancelled"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "teamId",
+        "teamName",
+        "teamTag",
+        "captainId",
+        "playerId",
+        "playerNickname",
+        "playerRole",
+        "playerRank",
+        "playerMmr",
+        "desiredRole",
+        "message",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users_private/{uid}": {
+      "schema": { "$ref": "#/entities/UserPrivate" },
+      "description": "Private PII documents accessible strictly to the owning authenticated user."
+    },
+    "/players/{uid}": {
+      "schema": { "$ref": "#/entities/Player" },
+      "description": "Public player tournament profiles and free agent pool entries."
+    },
+    "/teams/{teamId}": {
+      "schema": { "$ref": "#/entities/Team" },
+      "description": "Registered tournament teams."
+    },
+    "/teams/{teamId}/roster/{memberId}": {
+      "schema": { "$ref": "#/entities/RosterMember" },
+      "description": "Team roster members subcollection under each team."
+    },
+    "/team_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/TeamRequest" },
+      "description": "Team invitations and player applications."
+    }
+  }
+}

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="16 4 64 88" role="img" aria-labelledby="title desc">
+  <title id="title">Animal Party — эмблема</title>
+  <desc id="desc">Лаконичные симметричные звериные профили, обращённые друг к другу.</desc>
+  <g fill="none" stroke="#e3bb61" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M48 6 75 21v34L48 89 21 55V21L48 6Z" stroke-width="1.35" opacity=".7"/>
+    <path d="M25 26c-3-5-5-9-6-12l15 8c6 1 11 5 14 12l4 5-5 4c-1 5-6 8-11 7l-5-2c-2 5-5 8-8 8l1-7c-4-3-5-6-4-10l-3-3c3-3 6-5 8-10Z" stroke-width="2"/>
+    <path d="M71 26c3-5 5-9 6-12l-15 8c-6 1-11 5-14 12l-4 5 5 4c1 5 6 8 11 7l5-2c2 5 5 8 8 8l-1-7c4-3 5-6 4-10l3-3c-3-3-6-5-8-10Z" stroke-width="2"/>
+    <path d="M33 33c2 0 4 1 5 3m25-3c-2 0-4 1-5 3M29 41l8 2m30-2-8 2M35 47l7 1m19-1-7 1" stroke-width="1.45"/>
+    <path d="M48 39v26m-5 8 5 4 5-4" stroke-width="1.5"/>
+  </g>
+  <g fill="#d38a3a"><circle cx="37" cy="35" r="1.8"/><circle cx="59" cy="35" r="1.8"/></g>
+</svg>
